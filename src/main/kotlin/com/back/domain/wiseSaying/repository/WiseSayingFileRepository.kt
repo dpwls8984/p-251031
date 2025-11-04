@@ -1,0 +1,81 @@
+package com.back.domain.wiseSaying.repository
+
+import com.back.domain.wiseSaying.entity.WiseSaying
+import com.back.global.appConfig.AppConfig
+import java.nio.file.Path
+
+class WiseSayingFileRepository : WiseSayingRepository {
+
+    val tableDirPath: Path
+        get() {
+            return AppConfig.dbDirPath.resolve("wiseSaying")
+        }
+
+
+    override fun save(wiseSaying: WiseSaying): WiseSaying {
+        return wiseSaying
+            .takeIf { it.isNew() }
+            .also {
+                wiseSaying.id = genNextId()
+                saveOnDisk(wiseSaying)
+            } ?: wiseSaying
+    }
+
+    fun saveLastId(lastId: Int) {
+        mkTableDirsIfNotExists()
+
+        tableDirPath.resolve("lastId.txt")
+            .toFile()
+            .writeText(lastId.toString())
+    }
+
+    fun loadLastId(): Int {
+        return kotlin.runCatching {
+            tableDirPath.resolve("lastId.txt")
+                .toFile()
+                .readText()
+                .toInt()
+        }.getOrElse { 0 }
+    }
+
+    fun genNextId(): Int {
+        return (loadLastId() + 1).also {
+            saveLastId(it)
+        }
+    }
+
+    private fun saveOnDisk(wiseSaying: WiseSaying) {
+        mkTableDirsIfNotExists()
+
+        val wiseSayingFile = tableDirPath.resolve("${wiseSaying.id}.json")
+        wiseSayingFile.toFile().writeText(wiseSaying.jsonStr)
+    }
+
+    private fun mkTableDirsIfNotExists() {
+        tableDirPath.toFile().run {
+            if (!exists()) {
+                mkdirs()
+            }
+        }
+    }
+
+    override fun findAll(): List<WiseSaying> {
+        TODO("Not yet implemented")
+    }
+
+    override fun findById(id: Int): WiseSaying? {
+        return tableDirPath
+            .toFile()
+            .listFiles()
+            ?.find { it.name == "${id}.json" }
+            ?.let { WiseSaying.fromJsonStr(it.readText()) }
+    }
+
+    override fun delete(wiseSaying: WiseSaying): Boolean {
+        TODO("Not yet implemented")
+    }
+
+    override fun clear() {
+        TODO("Not yet implemented")
+    }
+}
